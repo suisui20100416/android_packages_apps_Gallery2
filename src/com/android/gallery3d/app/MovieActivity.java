@@ -440,13 +440,29 @@ public class MovieActivity extends Activity {
     }
 
     public void initEffects(int sessionId) {
-        // Singleton instance
+        // CM_AGS_W09: 本机（华为 HAL + CM 音频框架）AudioEffect.queryEffects()
+        // 虽返回 BassBoost/Virtualizer 的 descriptor，但实际创建效果引擎会
+        // 抛 RuntimeException（AudioEffect Error -3 NO_INIT），上游没有
+        // 异常保护，导致图库在视频 onPrepared 后直接崩溃、视频无法播放。
+        // 音效只是可选增强，初始化失败时关闭对应标志并继续播放。
         if ((mBassBoostEffect == null) && mBassBoostSupported) {
-            mBassBoostEffect = new BassBoost(0, sessionId);
+            try {
+                mBassBoostEffect = new BassBoost(0, sessionId);
+            } catch (RuntimeException e) {
+                mBassBoostSupported = false;
+                android.util.Log.e("MovieActivity",
+                        "BassBoost init failed, disabled", e);
+            }
         }
 
         if ((mVirtualizerEffect == null) && mVirtualizerSupported) {
-            mVirtualizerEffect = new Virtualizer(0, sessionId);
+            try {
+                mVirtualizerEffect = new Virtualizer(0, sessionId);
+            } catch (RuntimeException e) {
+                mVirtualizerSupported = false;
+                android.util.Log.e("MovieActivity",
+                        "Virtualizer init failed, disabled", e);
+            }
         }
 
         if (mIsHeadsetOn || isBtHeadsetConnected()) {
